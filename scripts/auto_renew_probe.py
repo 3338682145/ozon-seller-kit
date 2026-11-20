@@ -37,7 +37,7 @@ def token_age_hours(cookie: str):
 
 def main() -> int:
     try:
-        from ozon_seller import SellerClient
+        from ozon_seller import AuthExpired, SellerClient
         c = SellerClient()
     except Exception:  # noqa: BLE001
         print("ERR 0 None")
@@ -51,6 +51,12 @@ def main() -> int:
         print(f"OK 200 {age}")
     except urllib.error.HTTPError as exc:
         print(f"FAIL {exc.code} {age}")
+    except AuthExpired as exc:
+        # SellerClient 把 401/403/307/HTML 挑战页统一包成 AuthExpired(RuntimeError)，
+        # 不会冒泡成 HTTPError。必须单独接住，否则会被下面的兜底判成 NET，
+        # 让 auto_renew 一直"网络问题，不重签"，cookie 死了也永远不重签。
+        code = 401 if "401" in str(exc) else 403 if "403" in str(exc) else 307
+        print(f"FAIL {code} {age}")
     except Exception:  # noqa: BLE001
         print(f"NET 0 {age}")
     return 0
