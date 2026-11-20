@@ -46,10 +46,17 @@ UA_FILE = SELLER_DIR / "cookie.ua"
 META_FILE = SELLER_DIR / "meta.json"
 
 BASE = "https://seller.ozon.ru"
-EXPLAINER = "/api/search-query-analytics/v2/external/explanation_by_id"
-WHAT_TO_SELL = "/api/site/seller-analytics/what_to_sell/data/v3"
-CJM_ANALYTICS = "/api/search-query-analytics/v1/cjm/get-seller-analytics"
-CJM_HEADERS = "/api/search-query-analytics/v1/cjm/get-seller-analytics-table-headers"
+# 路径字面量刻意不 import ozon_endpoints：登记表是"对照物"，两边独立才能被
+# `python3 ozon_endpoints.py --check` 抓出漂移。
+# 编号对照：EXPLAINER=A05 · WHAT_TO_SELL=A01 · CJM_*=A08(proposed，crawler-local 待编号)
+EXPLAINER = "/api/search-query-analytics/v2/external/explanation_by_id"                # A05 / 旧 p8
+WHAT_TO_SELL = "/api/site/seller-analytics/what_to_sell/data/v3"                      # A01 / 旧 p6
+CJM_ANALYTICS = "/api/search-query-analytics/v1/cjm/get-seller-analytics"              # A08 / 旧 cjm
+CJM_HEADERS = "/api/search-query-analytics/v1/cjm/get-seller-analytics-table-headers"  # A08 表头
+
+# 方法 → 正式端点 ID（写进输出行，供 crawler-local / crawlee 侧按 A 编号 join）
+ENDPOINT_IDS = {"explainer": "A05", "what_to_sell": "A01",
+                "my_products": "A08", "cjm_table_headers": "A08"}
 
 # 判限流用的对照词：这两个词永远有数据
 CONTROL_WORDS = ("сквиш", "антистресс")
@@ -141,6 +148,8 @@ class SellerClient:
         self.timeout = timeout
         self._lock = threading.Lock()
         self.stats = {"req": 0, "ok": 0, "empty": 0, "err": 0, "auth": 0}
+        # 最近一次业务请求对应的正式端点 ID（A01/A05/A08），采集脚本据此打标
+        self.last_endpoint: Optional[str] = None
 
     # ── 底层 ────────────────────────────────────────────────────────
     def _headers(self, app_name: str, page_type: str, referer: str) -> Dict[str, str]:
@@ -226,7 +235,8 @@ class SellerClient:
 
     # ── 高层：p8 搜索位 ─────────────────────────────────────────────
     def explainer(self, keyword: str) -> Dict[str, Any]:
-        """返回 {kw, n, headers, items}，与 p8-items.jsonl 行同构。"""
+        """返回 {kw, n, headers, items}，与 p8-items.jsonl 行同构。端点 = A05（旧 p8）。"""
+        self.last_endpoint = ENDPOINT_IDS["explainer"]
         if not self.jar.uuid:
             raise AuthExpired("meta.json 缺 uuid，重新 mint 一次")
         body = {
@@ -250,7 +260,8 @@ class SellerClient:
     # ── 高层：p6 销量 ──────────────────────────────────────────────
     def what_to_sell(self, skus: Optional[List[str]] = None, offset: int = 0,
                      limit: int = 50, period: str = "monthly") -> List[Dict[str, Any]]:
-        """不带 filter.skus 时按 GMV 榜翻页；带 skus 时按 SKU 批量查。"""
+        """不带 filter.skus 时按 GMV 榜翻页；带 skus 时按 SKU 批量查。端点 = A01（旧 p6）。"""
+        self.last_endpoint = ENDPOINT_IDS["what_to_sell"]
         flt: Dict[str, Any] = {"stock": "any_stock", "period": period}
         if skus:
             flt["skus"] = [str(s) for s in skus]
@@ -278,6 +289,7 @@ class SellerClient:
 
         返回 {skus: [...], totalNumberOfItems, totalPagesCount}
         """
+        self.last_endpoint = ENDPOINT_IDS["my_products"]
         body = {
             "seller_id": self.jar.company_id,
             "period_from": period_from,
@@ -298,7 +310,8 @@ class SellerClient:
         return j
 
     def cjm_table_headers(self) -> List[Dict[str, Any]]:
-        """列定义（含 metricType / 中文表头 / 提示文案），用来把指标 key 映射成人话。"""
+        """列定义（含 metricType / 中文表头 / 提示文案），用来把指标 key 映射成人话。端点 = A08。"""
+        self.last_endpoint = ENDPOINT_IDS["cjm_table_headers"]
         url = f"{BASE}{CJM_HEADERS}?seller_id={self.jar.company_id}"
         req = urllib.request.Request(url, headers={
             "user-agent": self.jar.ua,

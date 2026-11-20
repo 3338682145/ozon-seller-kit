@@ -29,7 +29,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from ozon_endpoints import tag  # noqa: E402
 from ozon_seller import AuthExpired, CONTROL_WORDS, Pacer, SellerClient  # noqa: E402
+
+EP_META = tag("p8")   # {'_endpoint': 'A05', ...} —— 与 crawler-local/crawlee 的 A 编号对齐
 
 
 def load_done(path: Path) -> set:
@@ -104,6 +107,7 @@ def main() -> int:
                 time.sleep(args.min_delay)
             try:
                 r = client.explainer(kw)
+                r.update(EP_META)          # 端点打标：A05（旧 p8）
             except AuthExpired as exc:
                 with lock:
                     counters["err"] += 1
@@ -157,7 +161,7 @@ def main() -> int:
             # 关键：限流导致的不写 no_data，否则下游会把它们当成「真实无数据」污染库
             for kw in empties:
                 with lock:
-                    fh.write(json.dumps({"kw": kw, "n": 0, "throttled": True},
+                    fh.write(json.dumps({"kw": kw, "n": 0, "throttled": True, **EP_META},
                                         ensure_ascii=False) + "\n")
             fh.flush()
             counters["throttled"] += len(empties)
@@ -178,7 +182,7 @@ def main() -> int:
                         recovered += 1
                 else:
                     with lock:
-                        fh.write(json.dumps({"kw": kw, "n": 0, "no_data": True},
+                        fh.write(json.dumps({"kw": kw, "n": 0, "no_data": True, **EP_META},
                                             ensure_ascii=False) + "\n")
                         fh.flush()
                         counters["nodata"] += 1

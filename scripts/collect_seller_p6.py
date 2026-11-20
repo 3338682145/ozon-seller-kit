@@ -27,7 +27,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from ozon_endpoints import tag  # noqa: E402
 from ozon_seller import AuthExpired, SellerClient  # noqa: E402
+
+EP_META = tag("p6")   # {'_endpoint': 'A01', ...} —— 与 crawler-local/crawlee 的 A 编号对齐
 
 
 def main() -> int:
@@ -59,6 +62,7 @@ def main() -> int:
     def absorb(items):
         with lock:
             for it in items:
+                it.update(EP_META)
                 found[str(it.get("sku"))] = it
             counters["hit"] += len(items)
             if items:

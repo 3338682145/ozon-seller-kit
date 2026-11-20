@@ -45,6 +45,12 @@ class BuyerClient:
     """
     Ozon 买家端前台 API 客户端（纯 Python HTTP，伪装 Chrome 124 TLS 指纹）。
     无需卖家账号，Cookie 自动静默预热或读本地缓存。
+
+    方法 → 正式端点 ID（与 ozon-crawler-local/docs/api 一致，见 ozon_endpoints.py）：
+      search / category / sku_detail 首屏 = C01
+      sku_detail(include_pdp2=True)   = C07（属性全量：short + long）
+      sku_reviews                     = C04
+      other_offers                    = C03
     """
 
     def __init__(self, proxy: Optional[str] = None):
@@ -52,6 +58,16 @@ class BuyerClient:
             raise RuntimeError("请先安装 curl_cffi: pip install curl_cffi")
         self.proxy = proxy or detect_proxy()
         self.creds = load_valid_cookie()
+        # 最近一次业务请求对应的正式端点 ID，采集脚本据此打标
+        self.last_endpoint: Optional[str] = None
+        self.endpoints_used: List[str] = []
+
+    def _mark(self, *ids: str) -> None:
+        """记录本次调用碰过的端点（一个方法可能要多屏：C01 + C07，或 C01 + C03）。"""
+        for i in ids:
+            self.last_endpoint = i
+            if i not in self.endpoints_used:
+                self.endpoints_used.append(i)
 
     def ensure_creds(self, target_url: str = "https://www.ozon.ru/") -> Dict[str, Any]:
         """确保拥有可用买家端 Cookie，若无或失效则启动静默预热"""
@@ -64,7 +80,9 @@ class BuyerClient:
     def search(self, keyword: str, pages: int = 1) -> List[Dict[str, Any]]:
         """
         按关键词搜索商品，返回包含 stock_max 真实物理可用库存的结构化商品列表
+        （端点 C01；分页请沿页面返回的 nextPage，不要自己 page++ —— 见 C01 文档）
         """
+        self._mark("C01")
         self.ensure_creds()
         all_items = []
         for p in range(1, pages + 1):
@@ -79,7 +97,9 @@ class BuyerClient:
     def category(self, category_path: str, pages: int = 1) -> List[Dict[str, Any]]:
         """
         按类目 URL 抓取在售商品列表（含 stock_max 批量库存）
+        （端点 C01）
         """
+        self._mark("C01")
         self.ensure_creds()
         all_items = []
         clean_path = category_path.split("?")[0].rstrip("/")
@@ -103,7 +123,10 @@ class BuyerClient:
         - 卖家信息与大促库存
         - 同款跟卖商家数量与最低报价 (webBestSeller)
         - 可选：完整跟卖商名录与工商凭据 (with_offers=True)
+
+        端点：首屏 C01 · 第二屏 C07（属性 short+long）· with_offers 时追加 C03
         """
+        self._mark("C01")
         self.ensure_creds()
         sku_str = str(sku_id).strip()
         headers = {
@@ -127,6 +150,7 @@ class BuyerClient:
 
         # 第二屏（属性与详情描述）
         if include_pdp2:
+            self._mark("C07")
             pdp2_path = f"/product/{sku_str}/?layout_container=pdpPage2column&layout_page_index=2"
             api2_url = f"https://www.ozon.ru/api/entrypoint-api.bx/page/json/v2?url={urllib.parse.quote(pdp2_path)}"
             try:
@@ -151,7 +175,10 @@ class BuyerClient:
         """
         抓取买家评价，默认支持 `sort=score_asc` 差评排雷（1星优先）：
         - score (1~5星), comment, positive, negative, author, photos, usefulness
+
+        端点 C04（一页 30 条，第 1 页即带完整 nextPage）
         """
+        self._mark("C04")
         self.ensure_creds()
         return fetch_sku_reviews(str(sku_id), self.creds, proxy=self.proxy, pages=pages, sort=sort)
 
@@ -159,7 +186,9 @@ class BuyerClient:
         """
         抓取跟卖该商品的所有其他卖家（含跟卖数量、最低/最高跟卖价、企业主体全称、ОГРН/统一代码、城市、国家、到手报价、时效、独立商品链接）
         端点: GET /api/entrypoint-api.bx/page/json/v2?url=/modal/otherOffersFromSellers?product_id=<sku>&sort=price
+        正式 ID：C03（一次返回全量跟卖商，不需要翻页）
         """
+        self._mark("C03")
         self.ensure_creds()
         sku_str = str(sku_id).strip()
         headers = {

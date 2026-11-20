@@ -38,6 +38,24 @@
 
 ---
 
+## 端点编号（`p*` ↔ `A*`/`C*`）
+
+本仓的历史编号和 `ozon-crawler-local` / `ozon-crawlee` 的正式编号是两套（`p6`≡`A01`、`p8`≡`A05`…），
+但**不是一一对应**：本仓的 `p7` 实际打的是 `by_month` 月度快照，而 `A03` 是 `search/v2`（7 天窗口）。
+
+* 机器可读登记表：[`ozon_endpoints.py`](ozon_endpoints.py)（唯一权威，`python3 ozon_endpoints.py` 查表）
+* **字段表**：[`docs/field-dictionary-endpoints.md`](docs/field-dictionary-endpoints.md) — 每个端点返回的原始字段逐条释义（含义/类型/有值率/能不能用）
+* 口径差异与对照：[`docs/ENDPOINT-CODE-MAP.md`](docs/ENDPOINT-CODE-MAP.md)
+* 采集产物已打标 `_endpoint: "A01"/"A05"`，可直接与 crawlee 的 `seller_a0x_*` 表 join
+* 改动后会 `path` 飘？`python3 ozon_endpoints.py --check` 会报错
+
+```bash
+python3 ozon_endpoints.py            # 表 + 全部别名
+python3 ozon_endpoints.py --check    # 校验代码 path 与登记表一致
+```
+
+---
+
 ## 快速开始
 
 ```bash

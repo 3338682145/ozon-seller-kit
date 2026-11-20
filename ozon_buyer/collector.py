@@ -524,7 +524,8 @@ def fetch_sku_other_offers(sku_id, creds, proxy=None):
     return None
 
 def run_collection(keyword=None, sku_inputs=None, out_file="ozon_collected.json",
-                   max_pages=3, max_threads=8, reviews_pages=0, review_sort="usefulness_desc"):
+                   max_pages=3, max_threads=8, reviews_pages=0, review_sort="usefulness_desc",
+                   with_offers=False):
     proxy = detect_proxy()
     print(f"[*] 当前网络代理: {proxy or '直连'}")
 
@@ -656,8 +657,16 @@ def run_collection(keyword=None, sku_inputs=None, out_file="ozon_collected.json"
     stock_hits = [s for s in unique_skus if s.get("stock_max") is not None]
     total_stock_units = sum(s["stock_max"] for s in stock_hits)
 
+    # 端点打标：C01 列表/详情首屏；C07 详情第二屏属性；C04 评价；C03 跟卖商名录
+    endpoints_used = ["C01"]
+    if reviews_pages > 0:
+        endpoints_used.append("C04")
+    if with_offers:
+        endpoints_used.append("C03")
+
     result_data = {
         "keyword": keyword,
+        "endpoints": endpoints_used,
         "collected_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "total_skus": len(unique_skus),
         "inventory_summary": {
