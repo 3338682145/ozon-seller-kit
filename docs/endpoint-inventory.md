@@ -7,8 +7,10 @@
 | seller_cjm | POST `seller.ozon.ru/api/search-query-analytics/v1/cjm/get-seller-analytics` | `seller_id`、时间范围、排序、filters、page_number、items_per_page | 原函数请求 0 页并返回 `totalPagesCount`，全量循环未实现 | `ozon_seller/api.py:267-298` |
 | seller_cjm_headers | GET `seller.ozon.ru/api/search-query-analytics/v1/cjm/get-seller-analytics-table-headers?seller_id=...` | Seller 会话 | 无 | `ozon_seller/api.py:300-316` |
 | seller_p7 | **未识别在线端点** | 历史 P7 SQL/数据不等于 API 实现 | 未知 | 标为未实现，仅允许 Mock 或经授权的文件导入 |
-| buyer_search | GET `www.ozon.ru/api/entrypoint-api.bx/page/json/v2?url=/search/?page=N&text=...` | keyword、page、经许可会话 | 原代码按 page；有的 Widget 提供 `nextPage` 游标，不能混用 | `ozon_buyer/api.py:64-78`；新在线默认禁用 |
-| buyer_category | 同入口 `url=/category/.../?page=N` | category_path、page | page 或 Widget 指示的游标 | `ozon_buyer/api.py:79-94` |
+| seller_cat_cmp | POST `seller.ozon.ru/api/site/exar-api/v2/gb/seller/metrics` | `filter.category{category_type,id,is_own}`、`group_*`、`period`+`period_slice`、`sort`（必填）、`is_premium`；Seller 会话 + `x-o3-company-id` | offset/limit 仅 premium pro；实测各 group 固定条数（seller 10 / brand 69 / price 30 / cluster 29 / source 2） | `ozon_seller/category_comparison.py:table()`；字段表 `docs/reference/category-comparison-fields.md` |
+| seller_cat_cmp_graph | POST `seller.ozon.ru/api/site/exar-api/v2/gb/seller/graph` | 同 A04，另加 `filter.keys=[行key]`（须在 category 范围内）、`metric`、`exclude_date_grouping=false` | 无（按 period_slice 返回全部桶：周 7/月 28/年 12） | `ozon_seller/category_comparison.py:series()` |
+| seller_cat_cmp_tree | GET `seller.ozon.ru/api/site/exar-api/v2/get_seller_tree?is_own=false&is_premium=true` | Seller 会话 | 无 | `ozon_seller/category_comparison.py:tree()`；约 1.89 MB 全站类目树 |
+| buyer_search | GET `www.ozon.ru/api/entrypoint-api.bx/page/json/v2?url=/search/?page=N&text=...` | keyword、page、经许可会话 | 原代码按 page；有的 Widget 提供 `nextPage` 游标，不能混用 | `ozon_buyer/api.py:64-78`；新在线默认禁用 || buyer_category | 同入口 `url=/category/.../?page=N` | category_path、page | page 或 Widget 指示的游标 | `ozon_buyer/api.py:79-94` |
 | buyer_detail | 同入口 `url=/product/{sku}/`，含 PDP2 | sku、include_pdp2、with_offers | 无 | `ozon_buyer/api.py:95-148`；支持离线解析 |
 | buyer_reviews | 同入口 `url=/product/{sku}/reviews/?reviewsVariantMode=2&sort=...&page=N` | SKU、页数、排序 | page N | `ozon_buyer/collector.py:387-463` |
 | buyer_offers | 同入口 `url=/modal/otherOffersFromSellers?product_id={sku}&sort=price` | SKU、sort | 尚未确认全量 Offers 的翻页行为 | `ozon_buyer/api.py:158-236` |
