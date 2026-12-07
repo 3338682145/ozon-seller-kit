@@ -1,0 +1,69 @@
+{
+  "version": 3,
+  "_note": "快速选品默认口径。改这里就改默认行为；单次覆盖用命令行开关（--mode/--cost/--local/--relax）。",
+  "modes": {
+    "fast": {
+      "_use": "已知类目或词根，10-15 分钟出 3 个候选",
+      "show": 15,
+      "deep_candidates": 3,
+      "relax": ["brand_cr3"]
+    },
+    "standard": {
+      "_use": "新类目首次进入，30 分钟出 5 个候选",
+      "show": 30,
+      "deep_candidates": 5,
+      "relax": []
+    },
+    "deep": {
+      "_use": "下单前全池打分，前 5 深入竞对与利润",
+      "show": 60,
+      "deep_candidates": 5,
+      "relax": []
+    }
+  },
+  "gates": {
+    "word": {
+      "buy_sell_ratio_min": 2.0,
+      "seller_density_max": 0.7,
+      "zr_share_min": 0.03,
+      "no_interaction_share_max": 0.5,
+      "soft_share_max": 0.3,
+      "ca_min": 0.2
+    },
+    "sku": {
+      "volume_max": 0.5,
+      "reviews_over": 200,
+      "sold_under": 50,
+      "drr_max": 15,
+      "promo_share_max": 50,
+      "stock_warn_min": 30
+    },
+    "tier": {
+      "a_gmv_cross": 100000,
+      "a_gmv_local": 500000,
+      "b_ratio": 0.3,
+      "_note": "A=达标坑产，B=0.3×A 可试但需投流，C=以下基本放弃"
+    },
+    "structure": {
+      "top4_gmv_share_max": 0.6,
+      "brand_cr3_max": 0.5,
+      "fbs_share_min": 0.3,
+      "fbo_only_gmv_max": 0.5,
+      "new_sku_days": 90,
+      "new_sku_share_min": 0.1
+    }
+  },
+  "score": {
+    "gmv": 0.3,
+    "concentration": 0.25,
+    "margin": 0.2,
+    "conv": 0.15,
+    "review_friction": 0.1
+  },
+  "margin": {
+    "commission": 0.15,
+    "cross_border_logistics_rub": 90,
+    "local_logistics_rub": 60,
+    "target_net_min": 0.15
+  }
+}
