@@ -7,6 +7,15 @@
 
 ---
 
+## 0. ⚠️ 会员 / 权限门槛（先看这节，2026-12-07 实测）
+
+| 项 | 门槛 | 实测表现 |
+|---|---|---|
+| 请求体 `is_premium: true` | **必须带**（不带/给 false 会退化） | `is_premium:false`：`group_seller` 只回 **2 行**、`group_brand` 只回 **2 行**；`true`：seller **10 行**、brand **69 行**。→ 默认一律 `true` |
+| 分页 `offset` / `limit` | **premium pro 会员专属** | 普通账号传任一 → `400 {"code":3,"message":"limit and offset allowed only in seller grouping with premium pro"}`；各 group 固定条数、`has_more` 恒 `false` |
+| 页面本身（A04/A04G/A09） | **不需要** `premiumContent` 订阅 | 本店 `premium/status` = `current:"NONE"`，本页三接口仍 **200 全量**（与 `/app/analytics-search/*` 需订阅不同） |
+| 卖家 tab「卖家热门搜索查询」列 | 无独立端点 | 8 个候选路径全 404，要这列只能走 A05/A03 |
+
 ## 1. 端点清单（本页数据只由 3 个端点提供）
 
 | 编号 | 方法 · 路径 | 作用 | 鉴权 | 已验证 |

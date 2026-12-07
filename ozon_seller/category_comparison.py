@@ -127,6 +127,8 @@ class CategoryComparisonClient:
             "period": per,
             "period_slice": slice_,
             "sort": {"direction": direction, "metric": metric},  # 实测必填
+            # ⚠️ 会员门槛：必须 true。给 false 时 seller/brand 只回 2 行（2026-12-07 实测）。
+            # 注：offset/limit 仅 premium pro 可用，本客户端不翻页。
             "is_premium": True,
         }
         j = self._post(METRICS_PATH, body)
