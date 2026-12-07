@@ -53,6 +53,8 @@
 
 > 不要在 A11 上用「月搜索量 ≥1000」这类绝对值门槛——窗口长度接口没声明（`period` 实测无效），只能同批数据内比较。
 
+> **闸门是「淘汰明显不可做」，不是「排序工具」**：实测 `сквиш` 词根 50 个长尾词**全部**过比率闸门（宽类目常态：`itemsViews` 只有 20–79，`count` 几千，买卖比天然 50–900）。所以词层全过时不要在闸门上纠结，直接按 `gmv` 取前 5 词进 SKU 层——真正的区分发生在 §4。
+
 **实测样例（2026-12-07，company 6215104）**
 
 | 词 | count | itemsViews | 买卖比 | uniqSellers | ca | zrShare | noInt |
@@ -142,7 +144,7 @@ score = 0.30·gmvSum 分位
 
 | 步 | 时长 | 做什么 | 命令 |
 |---|---|---|---|
-| 0 定词根 | 2 min | 拿同族长尾词，不凭空想词 | `ozon.py --account lotmi task keywords --text "<词根>" --pages 1 --limit 50 --sort gmv_desc --out kw_roots.json` |
+| 0 定词根 | 2 min | 拿同族长尾词，不凭空想词 | `ozon.py --account lotmi task keywords --text "<词根>" --pages 1 --limit 50 --sort gmv --out kw_roots.json`（`sort_dir` 模板里已是 desc） |
 | 1 词层过闸 | 3 min | 按 §3 比率闸门留 3–5 个词（买卖比、卖家密度、zr、noInt、soft、ca） | `quickpick.py kw_roots.json --mode fast` 只看结构段 |
 | 2 拉 SKU 池 | 5 min | 每个候选词跑一次，落 `kw_<词>.json` | `wts.py --keyword "<词>" --pages 2 --via page --top 20` |
 | 3 结构 + 打分 | 2 min | 头部 4 占比、品牌 CR3、FBS 份额、FBO 独占、新品 90 天占比；SKU 分 A/B/C 档 | `quickpick.py ~/.ozon-seller/kw_<词>.json --mode fast --cost <到岸成本₽> --top 12` |

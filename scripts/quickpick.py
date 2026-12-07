@@ -8,10 +8,13 @@ def load_cfg(path):
         return json.load(f)
 
 def load_items(paths):
-    items, seen = [], {}
+    items, seen, words = [], {}, []
     for p in paths:
         with open(p, encoding='utf-8') as f:
             d = json.load(f)
+        for w in d.get('data') or []:
+            if isinstance(w, dict) and w.get('query') is not None:
+                words.append(w)
         for it in d.get('items') or []:
             sku = str(it.get('sku') or '')
             if not sku or sku in seen:
@@ -19,7 +22,37 @@ def load_items(paths):
             seen[sku] = 1
             it['_src'] = os.path.basename(p)
             items.append(it)
-    return items
+    return items, words
+
+def word_gates(w, g):
+    bad = []
+    c, iv = fnum(w.get('count')), fnum(w.get('itemsViews'))
+    if iv <= 0 or c / iv < g['buy_sell_ratio_min']: bad.append('买卖比')
+    us = fnum(w.get('uniqSellers'))
+    if iv > 0 and us / iv > g['seller_density_max']: bad.append('卖家密度')
+    if fnum(w.get('usersWithoutInterectionShare')) > g['no_interaction_share_max'] * 100: bad.append('无操作')
+    if fnum(w.get('softQueryShare')) > g['soft_share_max'] * 100: bad.append('长尾分散')
+    if fnum(w.get('ca')) < g['ca_min'] * 100: bad.append('加购低')
+    return bad
+
+def word_bonus(w, g):
+    return '蓝海zr' if fnum(w.get('zrShare')) >= g['zr_share_min'] * 100 else ''
+
+def print_words(words, g):
+    print('## 词层过闸（%d 词，按 GMV 排）\n' % len(words))
+    print('| 词 | count | 展示位 | 买卖比 | 卖家 | ca% | zr% | 无操作% | GMV ₽ | 结论 |')
+    print('|---|---|---|---|---|---|---|---|---|---|')
+    for w in sorted(words, key=lambda x: -fnum(x.get('gmv')))[:40]:
+        bad = word_gates(w, g)
+        bonus = word_bonus(w, g)
+        iv = fnum(w.get('itemsViews'))
+        ratio = fnum(w.get('count')) / iv if iv else 0
+        print('| %s | %d | %d | %.1f | %d | %.1f | %.1f | %.1f | %.0f | %s |'
+              % (w.get('query'), fnum(w.get('count')), iv, ratio, fnum(w.get('uniqSellers')),
+                 fnum(w.get('ca')), fnum(w.get('zrShare')), fnum(w.get('usersWithoutInterectionShare')),
+                 fnum(w.get('gmv')),
+                 ('过' + ('(' + bonus + ')' if bonus else '')) if not bad else '否:' + ','.join(bad)))
+
 
 def fnum(v, d=0.0):
     try:
@@ -146,9 +179,16 @@ def main():
     tier = cfg['gates']['tier']
     relax = list(mode.get('relax') or []) + [x for x in a.relax.split(',') if x]
 
-    items = load_items(a.kwjson)
+    items, words = load_items(a.kwjson)
     if not items:
-        print('没有读到 items'); return 2
+        if words:
+            print_words(words, cfg['gates']['word'])
+            print('\n挑 3–5 个「过」的词，逐个 `wts.py --keyword "<词>" --pages 2 --via page --top 20` 拉 SKU 池')
+            return 0
+        print('没有读到 items 或 data'); return 2
+    if words:
+        print_words(words, cfg['gates']['word'])
+        print()
 
     st = structure(items, g)
     sg = structure_gates(st, g, relax)
