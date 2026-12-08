@@ -122,6 +122,8 @@ def structure_gates(st, g, relax):
     return bad
 
 def score_items(items, w, cost, mcfg, tier, local):
+    pool_gmv = [fnum(i.get('gmvSum')) for i in items if fnum(i.get('gmvSum')) > 0]
+    pool_top4 = sum(sorted(pool_gmv, reverse=True)[:4]) / (sum(pool_gmv) or 1.0)
     kept = [i for i in items if not hard_gates(i, CFG_SKU)]
     n = len(kept)
     if not n:
@@ -141,7 +143,7 @@ def score_items(items, w, cost, mcfg, tier, local):
             net = price * (1 - mcfg['commission']) - cost - (mcfg['local_logistics_rub'] if local else mcfg['cross_border_logistics_rub'])
             margins.append(net / price if price > 0 else 0.0)
         rm = ranks(margins)
-    top4 = sum(sorted(gmv, reverse=True)[:4]) / (sum(gmv) or 1.0)
+    top4 = pool_top4
     ww = {'gmv': w['gmv'], 'concentration': w['concentration'], 'conv': w['conv'], 'review_friction': w['review_friction']}
     if rm is not None:
         ww['margin'] = w['margin']
@@ -168,13 +170,16 @@ def main():
     ap.add_argument('--cost', type=float, help='到岸成本（₽/件），给了才启用净利分')
     ap.add_argument('--local', action='store_true', help='本土备货口径（A 档 50 万）')
     ap.add_argument('--relax', default='', help='额外放宽的结构闸门，逗号分隔：brand_cr3,fbs_share')
+    ap.add_argument('--volume-max', type=float, help='覆盖体积阈值（升），服装类建议 3.0')
     ap.add_argument('--top', type=int)
     ap.add_argument('--out')
     a = ap.parse_args()
 
     cfg = load_cfg(a.config)
     mode = cfg['modes'][a.mode]
-    CFG_SKU = cfg['gates']['sku']
+    CFG_SKU = dict(cfg['gates']['sku'])
+    if a.volume_max is not None:
+        CFG_SKU['volume_max'] = a.volume_max
     g = cfg['gates']['structure']
     tier = cfg['gates']['tier']
     relax = list(mode.get('relax') or []) + [x for x in a.relax.split(',') if x]
@@ -211,8 +216,13 @@ def main():
         print('\n没有 SKU 通过硬闸门'); return 1
     a_gmv = tier['a_gmv_local'] if a.local else tier['a_gmv_cross']
     dist = {t: sum(1 for r in rows if r[3] == t) for t in 'ABC'}
-    print('\n## 坑产分档（A≥%.0f₽ / B≥%.0f₽）: A %d、B %d、C %d，硬闸门淘汰 %d\n'
-          % (a_gmv, a_gmv * tier['b_ratio'], dist['A'], dist['B'], dist['C'], len(items) - len(rows)))
+    reasons = {}
+    for i in items:
+        for r in hard_gates(i, CFG_SKU):
+            reasons[r] = reasons.get(r, 0) + 1
+    why = ('（%s）' % '、'.join('%s %d' % (k, v) for k, v in sorted(reasons.items(), key=lambda x: -x[1]))) if reasons else ''
+    print('\n## 坑产分档（A≥%.0f₽ / B≥%.0f₽）: A %d、B %d、C %d，硬闸门淘汰 %d%s\n'
+          % (a_gmv, a_gmv * tier['b_ratio'], dist['A'], dist['B'], dist['C'], len(items) - len(rows), why))
     n_show = a.top or mode['show']
     print('## 候选榜（Top %d / 过闸 %d）\n' % (min(n_show, len(rows)), len(rows)))
     print('| # | 档 | SKU | 品牌 | 价 ₽ | 销量 | GMV ₽ | 评论 | 加购率 | 履约 | 库存 | 分 |')
